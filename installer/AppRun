@@ -1,0 +1,18 @@
+#!/bin/sh
+# Starts the game inside the AppImage. Double-clicking has no terminal, so open
+# one: the launcher window shows the address, and closing it stops the game.
+HERE="$(dirname "$(readlink -f "$0")")"
+GAME="$HERE/usr/lib/trial-of-twenty/TrialOfTwenty"
+if [ -t 1 ] || [ -n "$TWENTY_NO_TERMINAL" ]; then
+  exec "$GAME" "$@"
+fi
+for term in x-terminal-emulator gnome-terminal konsole xfce4-terminal mate-terminal lxterminal kitty alacritty xterm; do
+  if command -v "$term" >/dev/null 2>&1; then
+    case "$term" in
+      gnome-terminal) exec gnome-terminal --title="Trial of Twenty" --wait -- "$GAME" "$@" ;;
+      konsole) exec konsole -e "$GAME" "$@" ;;
+      *) exec "$term" -e "$GAME" "$@" ;;
+    esac
+  fi
+done
+exec "$GAME" "$@"  # no terminal found: run without a window

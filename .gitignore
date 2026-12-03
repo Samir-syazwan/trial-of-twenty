@@ -1,0 +1,36 @@
+# secrets and local settings
+.env
+.env.*
+!.env.example
+settings.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# databases and reports
+twenty.db
+twenty.db-*
+*.db
+reports/
+
+# frontend
+node_modules/
+.nuxt/
+.output/
+
+# installer builds
+build/
+dist/
+*.spec.bak
+installer/output/
+installer/*.AppDir/
+*.AppImage
+*-Setup-*.exe
+
+# editors and old folder name
+.vscode/
+.claude/
+web/

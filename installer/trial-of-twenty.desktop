@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Trial of Twenty
+Comment=Guess the Oracle's secret in twenty questions
+Exec=AppRun
+Icon=trial-of-twenty
+Categories=Game;LogicGame;
+Terminal=false

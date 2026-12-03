@@ -1,0 +1,125 @@
+# Builds the Windows installer and the Linux AppImage when a v* tag is pushed,
+# and attaches both to the GitHub Release for that tag.
+#   git tag v1.0.0 && git push origin v1.0.0
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Version from the tag
+        shell: bash
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Build the page
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run generate
+      - name: Bundle Python and the game
+        run: |
+          python -m pip install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm --clean --distpath build/dist --workpath build/work installer/trial_of_twenty.spec
+      - name: Make the installer
+        run: |
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" installer\windows.iss
+      - name: Check that no key is inside
+        shell: bash
+        run: |
+          if grep -rlaE "sk-(proj-)?[A-Za-z0-9_-]{20,}" build/dist build/installer; then echo "Key found"; exit 1; fi
+          if find build/dist -name ".env*" | grep .; then echo ".env found"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/installer/*.exe
+
+  linux:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Version from the tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Build the page
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run generate
+      - name: Bundle Python and the game
+        run: |
+          python -m pip install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm --clean --distpath build/dist --workpath build/work installer/trial_of_twenty.spec
+      - name: Make the AppImage
+        run: |
+          sudo apt-get update && sudo apt-get install -y libfuse2 file
+          APPDIR=build/TrialOfTwenty.AppDir
+          mkdir -p "$APPDIR/usr/lib/trial-of-twenty" "$APPDIR/usr/share/icons/hicolor/512x512/apps" "$APPDIR/usr/share/applications"
+          cp -r build/dist/TrialOfTwenty/. "$APPDIR/usr/lib/trial-of-twenty/"
+          install -m 755 installer/AppRun "$APPDIR/AppRun"
+          cp installer/trial-of-twenty.desktop "$APPDIR/"
+          cp installer/trial-of-twenty.desktop "$APPDIR/usr/share/applications/"
+          cp installer/icon.png "$APPDIR/trial-of-twenty.png"
+          cp installer/icon.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/trial-of-twenty.png"
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          mkdir -p build/installer
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool "$APPDIR" "build/installer/TrialOfTwenty-$VERSION-x86_64.AppImage"
+      - name: Smoke test the build
+        run: |
+          TWENTY_DATA_DIR=$(mktemp -d) TWENTY_NO_BROWSER=1 TWENTY_NO_TERMINAL=1 build/dist/TrialOfTwenty/TrialOfTwenty &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8401/api/setup/status && break; sleep 1; done
+          curl -sf http://127.0.0.1:8401/ | grep -q "Trial of Twenty"
+      - name: Check that no key is inside
+        run: |
+          if grep -rlaE "sk-(proj-)?[A-Za-z0-9_-]{20,}" build/dist build/installer; then echo "Key found"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: build/installer/*.AppImage
+
+  release:
+    needs: [windows, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/windows/*.exe
+            out/linux/*.AppImage
+          generate_release_notes: true
