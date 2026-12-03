@@ -83,7 +83,7 @@ Add an email address and an *app password* only if you want **Forgot password** 
 ## What it costs
 
 The game is free, but the Oracle uses **your own OpenAI account**, and OpenAI charges that account for each answer. One full
-game of 20 moves costs on average **COST_PER_GAME** with the model we tested
+game of 20 moves costs on average **about $0.0004 (four hundredths of a US cent)** with the default model, `gpt-6-luna`, so 1,000 games cost about $0.38
 (see [submission/cost_report.md](submission/cost_report.md)). A cheaper model costs less; change it under ⚙ Settings, Advanced.
 Your key is stored only on your computer and is sent only to OpenAI.
 

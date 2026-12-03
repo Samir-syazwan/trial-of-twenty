@@ -28,7 +28,7 @@ logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(n
 
 # Everything the player may save from the first-run pop-up.
 SAVABLE = ("OPENAI_API_KEY", "OPENAI_MODEL", "MAIL_ADDRESS", "MAIL_APP_PASSWORD", "MAIL_SMTP_HOST", "MAIL_SMTP_PORT")
-DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_MODEL = "gpt-6-luna"  # the model measured in submission/cost_report.md
 
 
 def data_dir() -> Path:

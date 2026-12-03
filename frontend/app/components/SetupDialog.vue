@@ -107,7 +107,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </div>
         <button type="button" class="ghost link" @click="advanced = !advanced">{{ advanced ? '▾' : '▸' }} Advanced</button>
         <label v-if="advanced">Model
-          <input v-model="form.model" placeholder="gpt-4o-mini" spellcheck="false" />
+          <input v-model="form.model" placeholder="gpt-6-luna" spellcheck="false" />
         </label>
       </section>
 
