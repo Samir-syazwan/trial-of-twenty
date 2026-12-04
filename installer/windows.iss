@@ -13,7 +13,8 @@
 AppId={{7E1F4C2A-5B3D-4E8F-9A61-2C0D7B9E3F14}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Trial of Twenty team
+AppPublisher=Samir Syazwan
+AppCopyright=Copyright (c) 2026 Samir Syazwan
 DefaultDirName={autopf}\TrialOfTwenty
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes

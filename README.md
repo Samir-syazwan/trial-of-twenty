@@ -125,3 +125,5 @@ The settings file can only be read by your own user account. Installing a newer 
 
 Developers: see [DEVELOPING.md](DEVELOPING.md) to run from source, run the tests and build the installers, and
 [ARCHITECTURE.md](ARCHITECTURE.md) for how the page talks to the backend.
+
+<p align="center">Made by <b>Samir Syazwan</b> · <a href="https://github.com/Samir-syazwan">@Samir-syazwan</a></p>

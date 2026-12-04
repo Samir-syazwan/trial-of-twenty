@@ -1,6 +1,7 @@
 {
   "name": "trial-of-twenty-frontend",
   "private": true,
+  "author": "Samir Syazwan",
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
