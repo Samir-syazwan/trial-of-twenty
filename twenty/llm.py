@@ -64,10 +64,13 @@ def ask_json(system: str, user: str, shape: type[BaseModel], tries: int = 2):
 
 
 def test_key(api_key: str, model: str) -> str | None:
-    """One tiny request. Returns None when the key works, else a message."""
+    """One tiny request. Returns None when the key works, else a message.
+
+    No token limit is sent: newer models refuse the old `max_tokens` setting with a
+    "bad request", and the game itself never sets one. The reply is one word anyway."""
     try:
-        client = openai.OpenAI(api_key=api_key, timeout=20)
-        client.chat.completions.create(model=model, messages=[{"role": "user", "content": "Say ok"}], max_tokens=1)
+        client = openai.OpenAI(api_key=api_key, timeout=30)
+        client.chat.completions.create(model=model, messages=[{"role": "user", "content": "Reply with the single word: ok"}])
         return None
     except openai.AuthenticationError:
         return "OpenAI rejected this key."
@@ -79,5 +82,11 @@ def test_key(api_key: str, model: str) -> str | None:
         return "This account has no credit left." if "insufficient_quota" in str(error) else "OpenAI is busy, try again."
     except openai.APIConnectionError:
         return "Could not reach OpenAI. Check your internet connection."
+    except openai.BadRequestError as error:
+        # OpenAI says why (for example a mistyped model name); show that, never the key
+        body = error.body if isinstance(error.body, dict) else {}
+        reason = str((body.get("error") or body).get("message") or "").strip()
+        reason = re.sub(r"sk-[A-Za-z0-9_\-*]{6,}", "sk-…", reason)[:220]
+        return f"OpenAI refused the test for model '{model}': {reason}" if reason else f"OpenAI refused the test for model '{model}'."
     except openai.OpenAIError as error:
         return f"OpenAI error: {type(error).__name__}"
