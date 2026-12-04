@@ -33,15 +33,45 @@ def test_passwords_are_hashed():
     assert "longpassword1" not in stored and stored.startswith("pbkdf2$")
 
 
-def test_reset_changes_the_password_and_ends_sessions():
+def test_reset_link_changes_the_password_and_ends_sessions():
     user_id = auth.register("zz_me@example.test", "zz_me", "longpassword1")
     old = auth.new_session(user_id)
-    token = auth.start_reset("zz_me@example.test")
-    auth.finish_reset(token, "brandnewpass2")
+    reset = auth.start_reset("zz_me@example.test")
+    auth.finish_reset("brandnewpass2", token=reset["token"])
     assert auth.user_from_token(old) is None
     auth.login("zz_me", "brandnewpass2")
+    with pytest.raises(auth.AuthError):  # the link works once
+        auth.finish_reset("anotherpass3", token=reset["token"])
+    with pytest.raises(auth.AuthError):  # and its code went with it
+        auth.finish_reset("anotherpass3", email="zz_me@example.test", code=reset["code"])
+
+
+def test_reset_code_works_with_the_email_once():
+    auth.register("zz_me@example.test", "zz_me", "longpassword1")
+    reset = auth.start_reset("zz_me@example.test")
+    assert len(reset["code"]) == 6 and reset["code"].isdigit()
+    auth.finish_reset("brandnewpass2", email="ZZ_Me@Example.test", code=reset["code"])
+    auth.login("zz_me", "brandnewpass2")
     with pytest.raises(auth.AuthError):
-        auth.finish_reset(token, "anotherpass3")
+        auth.finish_reset("brandnewpass2", token=reset["token"])
+
+
+def test_reset_code_belongs_to_one_account_and_stops_after_five_wrong_tries():
+    auth.register("zz_me@example.test", "zz_me", "longpassword1")
+    auth.register("zz_other@example.test", "zz_other", "longpassword1")
+    assert auth.start_reset("zz_nobody@example.test") is None
+    reset = auth.start_reset("zz_me@example.test")
+    with pytest.raises(auth.AuthError):
+        auth.finish_reset("brandnewpass2", email="zz_other@example.test", code=reset["code"])
+    wrong = "000000" if reset["code"] != "000000" else "111111"
+    for _ in range(auth.CODE_TRIES):
+        with pytest.raises(auth.AuthError):
+            auth.finish_reset("brandnewpass2", email="zz_me@example.test", code=wrong)
+    with pytest.raises(auth.AuthError):  # the right code and the link no longer work either
+        auth.finish_reset("brandnewpass2", email="zz_me@example.test", code=reset["code"])
+    with pytest.raises(auth.AuthError):
+        auth.finish_reset("brandnewpass2", token=reset["token"])
+    auth.login("zz_me", "longpassword1")
 
 
 def test_username_change_keeps_the_game_id():

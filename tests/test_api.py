@@ -82,6 +82,37 @@ def test_forgot_password_is_off_without_email_in_the_installed_game(client, monk
     assert r.status_code == 400 and "Password reset is off" in r.json()["detail"]
 
 
+def test_forgot_password_emails_a_working_link_and_code(client, monkeypatch):
+    from twenty import mail
+    sent = []
+    monkeypatch.setattr(mail, "enabled", lambda: True)
+    monkeypatch.setattr(mail, "send", lambda to, subject, body, values=None: sent.append((to, body)))
+    client.post("/api/auth/register", json={"email": "zz_reset@example.test", "username": "zz_reset", "password": "longpassword1"})
+    page = {"origin": "http://127.0.0.1:8401"}
+    r = client.post("/api/auth/forgot", json={"email": "zz_reset@example.test"}, headers=page)
+    assert r.status_code == 200 and len(sent) == 1 and sent[0][0] == "zz_reset@example.test"
+    body = sent[0][1]
+    assert "http://127.0.0.1:8401/reset?token=" in body
+    token = body.split("/reset?token=")[1].split()[0]
+    code = body.split("Forgot password page: ")[1][:6]
+    nobody = client.post("/api/auth/forgot", json={"email": "zz_nobody@example.test"}, headers=page)
+    assert nobody.json()["message"] == r.json()["message"] and len(sent) == 1
+    assert client.post("/api/auth/reset", json={"token": "nope", "password": "brandnewpass2"}).status_code == 400
+    ok = client.post("/api/auth/reset", json={"token": token, "password": "brandnewpass2"})
+    assert ok.status_code == 200
+    assert client.post("/api/auth/login", json={"login": "zz_reset", "password": "brandnewpass2"}).status_code == 200
+    assert client.post("/api/auth/login", json={"login": "zz_reset", "password": "longpassword1"}).status_code != 200
+    again = client.post("/api/auth/reset", json={"email": "zz_reset@example.test", "code": code, "password": "thirdpass33"})
+    assert again.status_code == 400  # the code died with the link
+
+
+def test_local_test_mailbox_needs_no_app_password():
+    from twenty import mail
+    cfg = mail.config({"MAIL_ADDRESS": "game@example.test", "MAIL_SMTP_HOST": "localhost", "MAIL_SMTP_PORT": "1025"})
+    assert cfg and cfg["local"] and cfg["port"] == 1025
+    assert mail.config({"MAIL_ADDRESS": "game@example.test", "MAIL_SMTP_HOST": "smtp.example.test", "MAIL_SMTP_PORT": "587"}) is None
+
+
 def test_the_built_page_is_served_with_a_fallback(client, tmp_path, monkeypatch):
     site = tmp_path / "public"
     site.mkdir()

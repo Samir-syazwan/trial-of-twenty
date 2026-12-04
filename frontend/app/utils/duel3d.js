@@ -596,7 +596,7 @@ export function createDuelView(canvas, duel, opts = {}) {
     lastT = now
     if (land) land.update(opts.still ? 0 : dt, now / 1000)
     aim(snap)
-    renderer.render(scene, camera)
+    if (!renderer.getContext().isContextLost()) renderer.render(scene, camera)
   }
 
   function resize(w, h) {

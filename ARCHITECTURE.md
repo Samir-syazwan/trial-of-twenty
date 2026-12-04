@@ -35,7 +35,7 @@ served from the same origin by FastAPI, so nothing is proxied. Unknown `/api/...
 
 | Step | Where | What happens |
 |---|---|---|
-| 1 | `frontend/app/pages/index.vue` | The player types a question and presses Enter; `onKey()` calls `move('/games/<id>/ask', { text }, 'ask')` |
+| 1 | `frontend/app/components/RealmView.vue`, `frontend/app/pages/index.vue` | The player walks to a spirit shrine, presses X, types a question and presses Ask; `send()` calls the `ask` prop, which is `move('/games/<id>/ask', { text }, 'ask')` in `index.vue` |
 | 2 | `frontend/app/composables/useAuth.js` | `api()` sends `POST /api/games/<id>/ask` with `{ text }` and the session token in the `Authorization: Bearer` header |
 | 3 | `frontend/server/api/[...path].ts` | Nuxt's server route checks the path against an allow-list (`setup/`, `auth/`, `me`, `games`, `leaderboard`), then proxies it to `127.0.0.1:8401` |
 | 4 | `twenty/api.py` | `local_only` checks Host and Origin; `db.ensure()` makes sure the tables exist; `current_user` turns the token into a user; `own_game` refuses another player's game (404) |
@@ -43,7 +43,7 @@ served from the same origin by FastAPI, so nothing is proxied. Unknown `/api/...
 | 6 | `twenty/graph.py` | `route` sends `ask` to `answer_question`, `guess` to `check_guess` (`rules.is_correct`), `hint` to `give_hint`; after 20 moves `reveal` ends the game as lost |
 | 7 | `twenty/llm.py` | `ask_json` calls the model; the reply must be JSON `{answer}` (yes / no / sometimes / unsure) and is retried once if it is not (then the answer is "unclear"); time and tokens go to `twenty/meter.py`. A rejected key raises `KeyProblem` |
 | 8 | `twenty/game.py`, `twenty/db.py` | The LangGraph checkpointer saves the game state; `games.status`, `used` and `finished_at` are updated, which feeds the leaderboard and the profile stats |
-| 9 | back up the same path | The game view (`history`, `used`, `status`, `hint_ready`, and `answer` only once the game is over) returns; `index.vue` shows the Oracle's reply, the duel reaction, and the death or victory scene. A `KeyProblem` arrives as **424** `{code: "key"}` and `useAuth.js` reopens the settings pop-up |
+| 9 | back up the same path | The game view (`history`, `used`, `status`, `hint_ready`, and `answer` only once the game is over) returns; `index.vue` plays the sound and opens the death or victory scene, and `RealmView.vue` shows the answer at the shrine, makes it flash (`realm3d.js` `pulse`) and drops its charges. A `KeyProblem` arrives as **424** `{code: "key"}` and `useAuth.js` reopens the settings pop-up |
 
 In the installed game, step 3 disappears: the browser calls FastAPI directly on the same address.
 
@@ -69,7 +69,7 @@ Anything else under `/api/` is refused (404), and the dev proxy forwards only th
   with a foreign `Origin` are refused (403). The setup endpoints additionally require the client address to be the local
   machine and the request to come from the game's own page, and can write only the known settings keys.
 - **Sessions:** a random token per login, stored hashed (SHA-256) in the database; the page keeps it in `localStorage` and sends
-  it as a Bearer header (no cookies, so cross-site requests cannot ride on it). Logout and a password reset end sessions.
+  it as a Bearer header (no cookies, so cross-site requests cannot ride on it). Logout and a password reset end sessions. A reset email holds a link to `/reset?token=...` (pointing at the page's own address) and a 6-digit code for `/forgot`; both are stored only as hashes, work once for 15 minutes, and five wrong codes cancel the reset.
 - **Passwords** are stored with PBKDF2-SHA256 and a random salt.
 - **The secret answer** is never sent to the page until the game is over (`answer` is `null` while playing), and hints are
   checked so they never name it (`rules.mentions_secret`).

@@ -15,8 +15,9 @@ A dark-fantasy guessing game for Windows and Linux.</p>
 
 You step into a torch-lit arena where an all-seeing Oracle has chosen a secret: an animal, a food, a vehicle, an object or
 something from nature. Before each trial, two champions duel in a short 3D fight that you steer with quick key presses.
-Then you question the Oracle. It answers only **yes**, **no**, **sometimes** or **unsure**, powered by an OpenAI model. Name
-the secret within twenty moves and you win the trial and climb the Champions board. Run out of moves and the Oracle
+Then you walk the Oracle's realm in 3D: seven spirit shrines stand around its altar, and each will answer three questions
+before it goes dark. Answers come only as **yes**, **no**, **sometimes** or **unsure**, powered by an OpenAI model. Find
+the hidden relic for a hint, then return to the altar to name the secret. Name it within twenty moves and you win the trial and climb the Champions board. Run out of moves and the Oracle
 reveals what it was hiding.
 
 | | |
@@ -36,10 +37,13 @@ reveals what it was hiding.
 1. The Oracle picks one secret and tells you its category.
 2. You have **20 moves**. A question uses one move. A wrong guess also uses one move.
 3. The Oracle answers only *yes*, *no*, *sometimes* or *unsure*.
-4. After **10 questions** you may ask for **one hint**. It does not use a move.
-5. Name the secret (for example "an elephant" or "elephants") to win. Plurals, "a", "an" and "the" do not matter.
-6. If all 20 moves are used without the right answer, you lose and the secret is revealed.
-7. Wins go on the **Champions** leaderboard. Your **Game ID** (like `TQ-7K2M9Q`) is yours for good and never changes; you may change
+4. After **10 moves** a golden **relic** appears somewhere in the realm (it is marked on the map). Taking it gives **one hint** and
+   uses one move.
+5. Questions are asked at the **spirit shrines**. Each shrine answers **three** questions, then goes dark, so
+   you must travel to others. The secret is named at the **Oracle's altar** in the centre.
+6. Name the secret (for example "an elephant" or "elephants") to win. Plurals, "a", "an" and "the" do not matter.
+7. If all 20 moves are used without the right answer, you lose and the secret is revealed.
+8. Wins go on the **Champions** leaderboard. Your **Game ID** (like `TQ-7K2M9Q`) is yours for good and never changes; you may change
    your username.
 
 ## Install and play
@@ -77,7 +81,10 @@ Add an email address and an *app password* only if you want **Forgot password** 
 | The duel | the key shown on screen, arrows, <kbd>Space</kbd> (tap, hold or mash) | win each round of the fight; on a phone, tap |
 | After losing the duel | <kbd>R</kbd> fight again · <kbd>C</kbd> continue to the questions | |
 | Skip the duel | <kbd>Esc</kbd> | |
-| Questioning | <kbd>Enter</kbd> ask · <kbd>Shift</kbd>+<kbd>Enter</kbd> guess · <kbd>Esc</kbd> clear · <kbd>/</kbd> jump to the box | |
+| Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> (W/S forward and back, A/D step sideways), <kbd>Shift</kbd> to run | on a phone, the on-screen arrows |
+| Look around | <kbd>←</kbd> <kbd>→</kbd> or <kbd>Q</kbd> <kbd>E</kbd>, or drag with the mouse | |
+| Talk | <kbd>X</kbd> near a shrine, the relic or the altar · <kbd>Z</kbd> or <kbd>Esc</kbd> to leave | |
+| Other | <kbd>J</kbd> journal (every answer, by shrine) · <kbd>F</kbd> full screen | |
 | Anywhere | ⚙ Settings · 🔊 sound on/off | |
 
 ## What it costs
@@ -110,7 +117,7 @@ The settings file can only be read by your own user account. Installing a newer 
 | **"OpenAI rejected your key"** or **no credit left** | The settings pop-up opens by itself. Paste a working key (or add credit at platform.openai.com/settings/organization/billing) and press **Test key**. |
 | **Port in use** | Nothing to do: the game picks the next free port and shows it in its window. |
 | **I want to change my key or model** | ⚙ **Settings** (top right), paste the new key, **Test key**, **Save and play**. |
-| **I forgot my password** | Works only if you added an email in Settings. Otherwise the login page says *Password reset is off*: add an email in Settings first. |
+| **I forgot my password** | On the login page press **Lost your key?**, enter your account's email and press **Send the reset email**. Open the link in the email (or type its 6-digit code on the same page) and choose a new password. The link and code work once, for 15 minutes, and only while the game is running. This needs an email in Settings: without one the login page says *Password reset is off. Add an email in Settings*. |
 | **Windows protected your PC** | Click **More info**, then **Run anyway**. |
 | **Linux: the AppImage does nothing** | Install FUSE (`sudo apt install libfuse2`) or run it from a terminal to see the message. |
 

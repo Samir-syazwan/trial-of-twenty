@@ -2,6 +2,10 @@
 
 Mail is only sent when MAIL_ADDRESS and MAIL_APP_PASSWORD are set (from .env
 or the first-run pop-up). The mail server is guessed from the address.
+
+Developers can instead point MAIL_SMTP_HOST at a test mailbox on their own computer
+(docker compose starts Mailpit: host localhost, port 1025, read the mail at
+http://localhost:8025). A local server needs no app password and no encryption.
 """
 import smtplib
 import ssl
@@ -21,6 +25,9 @@ PROVIDERS = {
 }
 
 
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
 class MailError(RuntimeError):
     pass
 
@@ -35,17 +42,18 @@ def config(values: dict | None = None) -> dict | None:
     pick = (lambda k: (values or {}).get(k) or "") if values is not None else get
     address = pick("MAIL_ADDRESS").strip()
     password = pick("MAIL_APP_PASSWORD").replace(" ", "").strip()
-    if not address or not password:
-        return None
     host = pick("MAIL_SMTP_HOST").strip()
     port = str(pick("MAIL_SMTP_PORT")).strip()
+    local = host.lower() in LOCAL_HOSTS
+    if not address or not (password or local):
+        return None
     if not host:
         guessed = guess_server(address)
         if not guessed:
             return None
         host, default_port = guessed
         port = port or str(default_port)
-    return {"address": address, "password": password, "host": host, "port": int(port or 587)}
+    return {"address": address, "password": password, "host": host, "port": int(port or 587), "local": local}
 
 
 def enabled() -> bool:
@@ -62,7 +70,12 @@ def send(to: str, subject: str, body: str, values: dict | None = None) -> None:
     msg["Subject"] = subject
     msg.set_content(body)
     try:
-        if cfg["port"] == 465:
+        if cfg["local"]:  # a test mailbox on this computer
+            with smtplib.SMTP(cfg["host"], cfg["port"], timeout=20) as server:
+                if cfg["password"]:
+                    server.login(cfg["address"], cfg["password"])
+                server.send_message(msg)
+        elif cfg["port"] == 465:
             with smtplib.SMTP_SSL(cfg["host"], 465, context=ssl.create_default_context(), timeout=20) as server:
                 server.login(cfg["address"], cfg["password"])
                 server.send_message(msg)

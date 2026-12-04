@@ -7,6 +7,7 @@ let master = null
 let noiseBuffer = null
 let ambience = null
 let crunch = null
+let dry = null // straight to the speakers, without the arena's stone echo
 
 // Builds a decaying-noise impulse so every sound rings like a stone arena.
 function cave(seconds = 2.8) {
@@ -28,6 +29,7 @@ function engine() {
     comp.threshold.value = -14
     comp.ratio.value = 5
     master.connect(comp).connect(audio.destination)
+    dry = comp
     const verb = audio.createConvolver()
     verb.buffer = cave()
     const wet = audio.createGain()
@@ -247,6 +249,143 @@ function chooseChampion(kind) {
   localStorage.setItem('champion', champion.value)
 }
 
+// ---------- the realm outdoors: wind, crickets, the altar fire, footsteps ----------
+// Lives while the realm is open. update() is called every frame with how far the fire is and
+// whether a foot just touched the ground; the mute button silences it like everything else.
+function realmSounds() {
+  if (!import.meta.client) return null
+  try { engine() } catch { return null }
+  const now = () => audio.currentTime
+  const out = audio.createGain()
+  out.gain.value = 0.0001
+  out.connect(dry)
+  const loop = (filterType, freq, q, vol) => {
+    const src = audio.createBufferSource()
+    src.buffer = noiseBuffer
+    src.loop = true
+    src.playbackRate.value = 0.7 + Math.random() * 0.6
+    const f = audio.createBiquadFilter()
+    f.type = filterType
+    f.frequency.value = freq
+    f.Q.value = q
+    const g = audio.createGain()
+    g.gain.value = vol
+    src.connect(f).connect(g).connect(out)
+    src.start()
+    return { src, f, g }
+  }
+  // wind over the grass, in slow gusts
+  const wind = loop('bandpass', 380, 0.6, 0.05)
+  const windHi = loop('highpass', 2600, 0.5, 0.006)
+  const gust = audio.createOscillator()
+  const gustDepth = audio.createGain()
+  gust.frequency.value = 0.07
+  gustDepth.gain.value = 0.035
+  gust.connect(gustDepth).connect(wind.g.gain)
+  gust.start()
+  // the altar fire: a low roar and crackles, louder near the centre
+  const roar = loop('lowpass', 260, 0.7, 0)
+  const fireBus = audio.createGain()
+  fireBus.gain.value = 0
+  fireBus.connect(out)
+  let fireLevel = 0
+  const crackle = () => {
+    if (fireLevel < 0.02) return
+    const t = now() + Math.random() * 0.05
+    const src = audio.createBufferSource()
+    src.buffer = noiseBuffer
+    const f = audio.createBiquadFilter()
+    f.type = 'bandpass'
+    f.frequency.value = 1500 + Math.random() * 3500
+    f.Q.value = 3
+    const g = audio.createGain()
+    const vol = (0.05 + Math.random() * 0.22) * fireLevel
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03 + Math.random() * 0.06)
+    src.connect(f).connect(g).connect(fireBus)
+    src.start(t, Math.random() * 2, 0.15)
+  }
+  // crickets: short trills from different places in the dark
+  const chirp = () => {
+    const t = now() + 0.05
+    const freq = 3900 + Math.random() * 900
+    const pan = audio.createStereoPanner ? audio.createStereoPanner() : null
+    const vol = 0.006 + Math.random() * 0.01
+    const pulses = 3 + Math.floor(Math.random() * 3)
+    const osc = audio.createOscillator()
+    osc.frequency.value = freq
+    const g = audio.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    for (let i = 0; i < pulses; i++) {
+      const p = t + i * 0.045
+      g.gain.setValueAtTime(0.0001, p)
+      g.gain.linearRampToValueAtTime(vol, p + 0.008)
+      g.gain.linearRampToValueAtTime(0.0001, p + 0.03)
+    }
+    osc.connect(g)
+    if (pan) { pan.pan.value = Math.random() * 2 - 1; g.connect(pan).connect(out) } else g.connect(out)
+    osc.start(t)
+    osc.stop(t + pulses * 0.045 + 0.05)
+  }
+  const timers = [
+    setInterval(() => { if (sound.value && !document.hidden) for (let i = 0; i < 3; i++) if (Math.random() < 0.6) crackle() }, 70),
+    setInterval(() => { if (sound.value && !document.hidden && Math.random() < 0.55) chirp() }, 420)
+  ]
+  // a footstep on dry ground and grass
+  function step(speed) {
+    const t = now()
+    const vol = Math.min(1, speed / 4) * 0.16
+    const thud = audio.createBufferSource()
+    thud.buffer = noiseBuffer
+    const lf = audio.createBiquadFilter()
+    lf.type = 'lowpass'
+    lf.frequency.value = 500 + Math.random() * 200
+    const g = audio.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12)
+    thud.connect(lf).connect(g).connect(out)
+    thud.start(t, Math.random() * 2, 0.2)
+    const rustle = audio.createBufferSource()
+    rustle.buffer = noiseBuffer
+    const hf = audio.createBiquadFilter()
+    hf.type = 'bandpass'
+    hf.frequency.value = 3200 + Math.random() * 1500
+    hf.Q.value = 0.9
+    const g2 = audio.createGain()
+    g2.gain.setValueAtTime(0.0001, t)
+    g2.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.02)
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
+    rustle.connect(hf).connect(g2).connect(out)
+    rustle.start(t, Math.random() * 2, 0.25)
+  }
+  if (ambience) ambience.out.gain.setTargetAtTime(0.25, now(), 1) // the arena hum fades back
+  let on = false
+  return {
+    update({ fireDist = 99, stepped = false, speed = 0 } = {}) {
+      if (audio.state === 'suspended') return
+      if (on !== sound.value) {
+        on = sound.value
+        out.gain.setTargetAtTime(on ? 1 : 0.0001, now(), on ? 1.2 : 0.15)
+      }
+      fireLevel = Math.max(0, Math.min(1, 1 - (fireDist - 3) / 15)) ** 1.6
+      roar.g.gain.setTargetAtTime(fireLevel * 0.09, now(), 0.3)
+      fireBus.gain.setTargetAtTime(fireLevel, now(), 0.3)
+      if (stepped && on) step(speed)
+    },
+    stop() {
+      timers.forEach(clearInterval)
+      if (ambience && sound.value) ambience.out.gain.setTargetAtTime(1, now(), 1)
+      out.gain.setTargetAtTime(0.0001, now(), 0.2)
+      setTimeout(() => {
+        ;[wind.src, windHi.src, roar.src, gust].forEach((n) => { try { n.stop() } catch {} })
+        out.disconnect()
+      }, 1200)
+    }
+  }
+}
+
 export function useSettings() {
-  return { sound, effects, champion, toggleSound, toggleEffects, chooseChampion, play, startAmbience }
+  return { sound, effects, champion, toggleSound, toggleEffects, chooseChampion, play, startAmbience, realmSounds }
 }

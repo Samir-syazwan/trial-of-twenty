@@ -48,8 +48,10 @@ class Forgot(BaseModel):
     email: str
 
 class Reset(BaseModel):
-    token: str
     password: str
+    token: str = ""   # from the link in the email
+    email: str = ""   # or the email and the 6-digit code
+    code: str = ""
 
 class Username(BaseModel):
     username: str
@@ -243,24 +245,30 @@ def logout(token: str = Depends(current_token)):
 def forgot(body: Forgot, request: Request):
     if not mail.enabled() and settings.FROZEN:
         raise HTTPException(400, "Password reset is off. Add an email in Settings.")
-    token = auth.start_reset(body.email)
-    if token:
-        base = os.environ.get("FRONTEND_URL") or request.headers.get("origin") or str(request.base_url).rstrip("/")
-        link = f"{base}/reset?token={token}"
+    email = body.email.strip().lower()
+    reset = auth.start_reset(email)
+    if reset:
+        # the page's own address: the Nuxt page when run from source, the game itself when installed
+        base = (settings.get("FRONTEND_URL") or request.headers.get("origin") or str(request.base_url)).rstrip("/")
+        link = f"{base}/reset?token={reset['token']}"
         if mail.enabled():
             try:
-                mail.send(body.email.strip().lower(), "Trial of Twenty: reset your password",
-                          f"Someone asked to reset your password.\n\nOpen this link within {auth.RESET_MINUTES} minutes:\n{link}\n\n"
-                          "If it was not you, ignore this email.")
+                mail.send(email, "Trial of Twenty: reset your password",
+                          "Someone asked to reset your Trial of Twenty password.\n\n"
+                          f"Open this link to choose a new password:\n{link}\n\n"
+                          f"Or type this code on the Forgot password page: {reset['code']}\n\n"
+                          f"The link and the code work once, for {auth.RESET_MINUTES} minutes, while the game is running.\n"
+                          "If it was not you, ignore this email: your password stays the same.")
             except mail.MailError as error:
                 raise HTTPException(502, str(error))
-        else:
-            print(f"\n[password reset, no mail set up] {link}\n", flush=True)  # developers only
-    return {"message": "If that email has an account, a reset link has been sent."}
+        else:  # running from source with no mail set up: developers read it here
+            print(f"\n[password reset, no mail set up] {email}\n  link: {link}\n  code: {reset['code']}\n", flush=True)
+    # the same answer either way, so the page does not reveal which emails have accounts
+    return {"message": "If that email has an account, a reset email has been sent.", "minutes": auth.RESET_MINUTES}
 
 @app.post("/api/auth/reset")
 def reset(body: Reset):
-    auth.finish_reset(body.token, body.password)
+    auth.finish_reset(body.password, token=body.token.strip(), email=body.email, code=body.code)
     return {"message": "Your password has been changed. Please log in."}
 
 

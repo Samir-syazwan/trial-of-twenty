@@ -399,6 +399,7 @@ function paint(dt) {
 }
 
 function loop(now) {
+  if (finished || !view) return
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016)
   last = now
   paint(dt)

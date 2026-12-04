@@ -547,9 +547,14 @@ function draw3D(dt) {
   ctx.globalAlpha = 1
 }
 
+// The walk-around realm covers the page with its own 3D scene: rest while it is open.
+let resting = false
+function onRest(e) { resting = !!e.detail }
+
 function loop(now) {
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016)
   last = now
+  if (resting) { raf = requestAnimationFrame(loop); return }
   time += dt
   draw(dt)
   raf = requestAnimationFrame(loop)
@@ -627,6 +632,7 @@ onMounted(() => {
   document.addEventListener('pointerleave', onLeave)
   window.addEventListener('pointerdown', onDown)
   for (const [name, fn] of Object.entries(handlers)) window.addEventListener(name, fn)
+  window.addEventListener('tq:rest', onRest)
   if (!reduced) raf = requestAnimationFrame(loop)
 })
 
@@ -638,6 +644,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerleave', onLeave)
   window.removeEventListener('pointerdown', onDown)
   for (const [name, fn] of Object.entries(handlers)) window.removeEventListener(name, fn)
+  window.removeEventListener('tq:rest', onRest)
 })
 </script>
 

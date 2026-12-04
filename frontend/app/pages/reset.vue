@@ -1,4 +1,5 @@
 <script setup>
+// Opened from the link in the reset email: choose a new password.
 const { api } = useAuth()
 const { toast } = useToast()
 const route = useRoute()
@@ -32,12 +33,13 @@ async function submit() {
   <AuthShell title="Forge a New Key" subtitle="Temper it well, warrior" icon="🔥">
     <div v-if="!resetToken" class="center">
       <p class="error">This page needs the link from your reset email.</p>
-      <NuxtLink to="/forgot"><button>Request a new link</button></NuxtLink>
+      <p class="muted small">You can also type the 6-digit code from that email on the Forgot password page.</p>
+      <NuxtLink to="/forgot"><button>Go to Forgot password</button></NuxtLink>
     </div>
     <div v-else-if="done" class="center">
       <div class="big-icon">🗝</div>
       <h2>The key is forged</h2>
-      <p class="muted">Your password has been changed.</p>
+      <p class="muted">Your password has been changed. Log in with the new one.</p>
       <NuxtLink to="/login"><button>Enter the pit</button></NuxtLink>
     </div>
     <form v-else class="stack" @submit.prevent="submit">
@@ -49,8 +51,10 @@ async function submit() {
         <small v-if="form.confirm" :class="match ? 'success' : 'error'">{{ match ? '✓ Passwords match' : '✗ Passwords do not match' }}</small>
       </label>
       <p v-if="error" class="error">{{ error }}</p>
-      <button :disabled="busy || !match || form.password.length < 8">{{ busy ? 'Forging…' : 'Forge the key' }}</button>
+      <p v-if="error" class="small"><NuxtLink to="/forgot">Ask for a new reset email</NuxtLink></p>
+      <button :disabled="busy || !match || form.password.length < 8">{{ busy ? 'Forging…' : 'Change my password' }}</button>
     </form>
+    <p class="links-row"><NuxtLink to="/login">← Return to the pit</NuxtLink></p>
   </AuthShell>
 </template>
 

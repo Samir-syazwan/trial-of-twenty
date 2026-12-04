@@ -14,8 +14,8 @@ Players use the installer (see [README.md](README.md)). This page is for people 
 
 ## Run it from source
 
-You need **Python 3.12**, **Node.js 22 LTS** (20 or newer works), and **PostgreSQL only if you want it** (the default is an
-embedded SQLite file, so no database server is needed). Run everything inside the project folder, in two terminal windows.
+You need **Python 3.12**, **Node.js 22 LTS** (20 or newer works), and **Docker only if you want PostgreSQL or a test mailbox**
+(the default is an embedded SQLite file, so no database server is needed). Run everything inside the project folder, in two terminal windows.
 
 1. **Settings.** Copy the template and fill in your key. Never share or commit `.env`.
 
@@ -26,11 +26,12 @@ embedded SQLite file, so no database server is needed). Run everything inside th
    Set `OPENAI_API_KEY=` and `OPENAI_MODEL=` (for example `gpt-4o-mini`). If you leave the key empty, the game shows the same
    first-run pop-up as the installed game and saves the key in your data folder instead.
 
-2. **Database (optional).**
+2. **Database and test mailbox (optional).** `docker compose up -d --wait` starts PostgreSQL on `localhost:5432` and a test
+   mailbox (Mailpit) whose inbox is at **http://localhost:8025**. Stop them with `docker compose down`.
    - *SQLite (default):* leave `DATABASE_URL` empty. The file `twenty.db` is created in your data folder
      (`%APPDATA%\TrialOfTwenty` or `~/.config/trial-of-twenty`).
-   - *PostgreSQL:* create a database (for example `twenty`) and set
-     `DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/twenty`. The backend creates the tables on start. To create them
+   - *PostgreSQL:* with docker compose set `DATABASE_URL=postgresql://twenty:twenty@localhost:5432/twenty`; with your own
+     server, create a database (for example `twenty`) and set `DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/twenty`. The backend creates the tables on start. To create them
      yourself, run **`schema.sql`**:
      - pgAdmin: right-click the database, *Query Tool*, open `schema.sql`, press *Execute* (F5).
      - psql: `psql -d twenty -f schema.sql`
@@ -67,6 +68,22 @@ opens the browser.
 
 A text-only version for quick checks: `python play.py`.
 
+### Forgot password
+
+The player presses **Lost your key?** on the login page and enters their email. The email holds a **link** to `/reset` and a
+**6-digit code** for the Forgot password page; either one sets a new password, once, within 15 minutes. Five wrong codes cancel
+the reset, and the answer is the same whether or not the email has an account. To try it from source:
+
+| Mail setting in `.env` | Where the reset email goes |
+|---|---|
+| none (`MAIL_ADDRESS` empty) | nowhere: the link and the code are printed in **Terminal 1** (the backend) |
+| `MAIL_ADDRESS=game@example.test`, `MAIL_SMTP_HOST=localhost`, `MAIL_SMTP_PORT=1025`, no app password | the docker compose test mailbox: open http://localhost:8025 |
+| a real address and its app password (as a player sets it in the pop-up) | the real inbox |
+
+The installed game never prints the link: without an email in Settings the login page says *Password reset is off. Add an email
+in Settings*, as the submission guide requires. The link points at the address the page was opened from (set `FRONTEND_URL`
+to override).
+
 ## Tests
 
 | Windows (PowerShell) | Linux |
@@ -75,7 +92,7 @@ A text-only version for quick checks: `python play.py`.
 
 Each test gets an empty data folder and its own SQLite file, and the model is replaced by a stand-in, so the tests cost nothing
 and make no OpenAI calls. They cover the rules, settings order and file permissions, the SQLite rules (Game ID cannot change,
-case-insensitive email and username), accounts, the game flow (hint after 10, loss after 20, win), and the API (local only,
+case-insensitive email and username), accounts, password reset by link and by code, the game flow (hint after 10, loss after 20, win), and the API (local only,
 setup pop-up, masked key, a rejected key, the static page). All must pass before you open a pull request.
 
 ## Build the installers
@@ -158,7 +175,9 @@ guess = 19 paid calls per game) and measures latency and cost.
 | A web endpoint, the setup endpoints, serving the built page | `twenty/api.py`, then allow its path in `frontend/server/api/[...path].ts` |
 | The launcher of the installed game | `twenty/launcher.py` |
 | The first-run settings pop-up | `frontend/app/components/SetupDialog.vue`, `frontend/app/composables/useSetup.js` |
-| The arena page, the duel intro, death and victory scenes | `frontend/app/pages/index.vue`, `frontend/app/components/TrialIntro.vue`, `DeathScreen.vue`, `VictoryScreen.vue` |
+| The walk-around realm (terrain, sky, light, shrines, relic, altar, the wanderer, camera) | `frontend/app/utils/realm3d.js` (3D), `realmTextures.js` (the stone, bark, ground and cloth surfaces, drawn in code) and `frontend/app/components/RealmView.vue` (controls, dialogs, journal, map) |
+| The realm's sounds (wind, crickets, fire, footsteps) and all other sounds | `frontend/app/composables/useSettings.js` |
+| Forgot password pages | `frontend/app/pages/forgot.vue` (email, then code), `reset.vue` (the link) |
+| The game page (start, realm, end), the duel intro, death and victory scenes | `frontend/app/pages/index.vue`, `frontend/app/components/TrialIntro.vue`, `DeathScreen.vue`, `VictoryScreen.vue` |
 | The 3D world, fighters and Oracle | `frontend/app/utils/arena3d.js`, `duel3d.js`, `duel.js`, `frontend/app/components/ArenaBackground.vue`, `Oracle3D.vue` |
-| Sounds | `frontend/app/composables/useSettings.js` |
 | Installer scripts and the release workflow | `installer/`, `.github/workflows/release.yml` |

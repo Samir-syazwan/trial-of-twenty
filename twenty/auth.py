@@ -90,23 +90,57 @@ def user_by_id(user_id:int):
 def logout(token:str):
     db.run("DELETE FROM sessions WHERE token_hash = %s", (hash_token(token),))
 
+CODE_TRIES = 5
+_wrong_codes: dict[int, int] = {}  # user id -> wrong codes since the last reset mail
+
+def _code_hash(user_id:int, code:str):
+    return hash_token(f"reset:{user_id}:{code.strip()}")
+
 def start_reset(email:str):
+    """Start a reset for this email's account: a link token and a 6-digit code (both go in one
+    email; either one works, once). Returns None if there is no account. A new reset replaces
+    any earlier one."""
     user = db.one("SELECT id FROM users WHERE email = %s", (email.strip().lower(),))
     if not user:
         return None
     token = secrets.token_urlsafe(32)
-    db.run("INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (%s, %s, %s)",
-           (hash_token(token), user["id"], time.time() + RESET_MINUTES * 60))
-    return token
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    expires = time.time() + RESET_MINUTES * 60
+    db.run("DELETE FROM password_resets WHERE user_id = %s", (user["id"],))
+    for key in (hash_token(token), _code_hash(user["id"], code)):
+        db.run("INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (%s, %s, %s)", (key, user["id"], expires))
+    _wrong_codes.pop(user["id"], None)
+    return {"token": token, "code": code}
 
-def finish_reset(token:str, password:str):
+def _set_new_password(user_id:int, password:str):
+    db.run("UPDATE users SET password_hash = %s WHERE id = %s", (hash_password(password), user_id))
+    db.run("DELETE FROM password_resets WHERE user_id = %s", (user_id,))
+    db.run("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+    _wrong_codes.pop(user_id, None)
+
+def finish_reset(password:str, token:str = "", email:str = "", code:str = ""):
+    """Set a new password with the link token, or with the email and the 6-digit code."""
     check_new_password(password)
-    reset = db.one("SELECT user_id FROM password_resets WHERE token_hash = %s AND expires_at > %s", (hash_token(token), time.time()))
+    now = time.time()
+    if token:
+        reset = db.one("SELECT user_id FROM password_resets WHERE token_hash = %s AND expires_at > %s", (hash_token(token), now))
+        if not reset:
+            raise AuthError("This reset link is invalid or has expired. Ask for a new one.")
+        return _set_new_password(reset["user_id"], password)
+    wrong = AuthError("That code is wrong or has expired. Ask for a new one.")
+    user = db.one("SELECT id FROM users WHERE email = %s", (email.strip().lower(),))
+    if not user or not code.strip():
+        raise wrong
+    reset = db.one("SELECT user_id FROM password_resets WHERE token_hash = %s AND expires_at > %s", (_code_hash(user["id"], code), now))
     if not reset:
-        raise AuthError("This reset link is invalid or has expired.")
-    db.run("UPDATE users SET password_hash = %s WHERE id = %s", (hash_password(password), reset["user_id"]))
-    db.run("DELETE FROM password_resets WHERE user_id = %s", (reset["user_id"],))
-    db.run("DELETE FROM sessions WHERE user_id = %s", (reset["user_id"],))
+        tries = _wrong_codes.get(user["id"], 0) + 1
+        _wrong_codes[user["id"]] = tries
+        if tries >= CODE_TRIES:  # too many guesses: this reset stops working
+            db.run("DELETE FROM password_resets WHERE user_id = %s", (user["id"],))
+            _wrong_codes.pop(user["id"], None)
+            raise AuthError("Too many wrong codes. Ask for a new one.")
+        raise wrong
+    _set_new_password(user["id"], password)
 
 def change_password(user:dict, old:str, new:str, token:str):
     if not check_password(old, user["password_hash"]):
